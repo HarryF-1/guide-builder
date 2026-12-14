@@ -1,6 +1,6 @@
 # Guide Builder
 
-A free, simple tool for making step-by-step software guides. Add a screenshot, drag a highlight box onto the right spot, write what to do, and Guide Builder animates the cursor click and popup for you.
+Guide Builder is a super simple, free tool for creating step-by-step slideshow guides. Paste a screenshot, drag a highlight box to the right spot, and add a popup to explain each step, with an animated cursor click showing exactly where to go. Export your guides as a single HTML slideshow that opens in any browser, or as a PDF procedure ready to print. No sign-up, no install, and nothing leaves your browser.
 
 **Try it:** open `index.html` for an introduction, or go straight to `guide-builder.html`.
 
