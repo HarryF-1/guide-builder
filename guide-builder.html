@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Build step-by-step software guides with screenshots, highlight boxes, animated cursor clicks and popups, then export them as a standalone HTML slideshow.">
+<meta name="theme-color" content="#e8590c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23e8590c'/%3E%3Crect x='7' y='9' width='18' height='14' rx='2' fill='none' stroke='white' stroke-width='2.5'/%3E%3Cpath d='M15 14l7 3-3 1-1 3z' fill='white'/%3E%3C/svg%3E">
+<title>Guide Builder</title>
+<style id="shared">
+:root{--bg:#f3f5f8;--card:#fff;--tx:#1b2430;--mut:#5b6675;--line:#d5dae1;--acc:#e8590c;--ok:#2b9348;--pop:#1b2430;--poptx:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1e242c;--tx:#eef1f5;--mut:#9aa5b3;--line:#364050;--pop:#f6f7f9;--poptx:#1b2430}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+button{font:inherit;font-weight:600;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--tx);padding:10px 14px;cursor:pointer}
+button:disabled{opacity:.4;cursor:default}
+.frame{position:relative;width:min(100cqw,100cqh*16/9);aspect-ratio:16/9;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.frame .shot{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.ph{position:absolute;inset:0;display:flex;flex-direction:column}
+.ph .tb{height:7%;background:var(--line);display:flex;justify-content:flex-end;align-items:stretch;color:var(--mut)}
+.ph .tb span{width:44px;display:grid;place-items:center;font-size:13px}
+.ph .tb span:last-child:hover{background:#e03131;color:#fff}
+.ph .bd{flex:1;display:grid;place-items:center;text-align:center;color:var(--mut);padding:20px;font-size:14px}
+.hl{position:absolute;border:3px solid var(--bc);outline:3px solid var(--bc);border-radius:6px;display:none;animation:pulse 1.4s infinite;pointer-events:none}
+.hl.dim{box-shadow:0 0 0 9999px rgba(0,0,0,.4)}
+@keyframes pulse{50%{outline-color:transparent;outline-offset:6px}}
+.cur{position:absolute;width:26px;height:26px;margin:-3px 0 0 -3px;transition:left .9s ease-in-out,top .9s ease-in-out;pointer-events:none;display:none;z-index:3}
+.rip{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid var(--bc,#e8590c);border-radius:50%;opacity:0;pointer-events:none;z-index:2}
+.rip.go{animation:rip .7s ease-out}
+@keyframes rip{from{opacity:1;transform:scale(.3)}to{opacity:0;transform:scale(1.6)}}
+.pop{position:absolute;width:250px;max-width:70%;background:var(--pop);color:var(--poptx);border-radius:10px;padding:10px 13px;font-size:14px;line-height:1.4;box-shadow:0 6px 20px #0005;z-index:4;pointer-events:none;display:none}
+.pop:before{content:"";position:absolute;left:var(--ax,50%);margin-left:-8px;border:8px solid transparent}
+.pop.dn:before{top:-8px;border-top:0;border-bottom-color:var(--pop)}
+.pop.upr:before{bottom:-8px;border-bottom:0;border-top-color:var(--pop)}
+</style>
+<style>
+#b{height:100%;display:flex;flex-direction:column}
+.hdr{display:flex;gap:8px;flex-wrap:wrap;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--card)}
+.hdr input,.hdr select,.f input[type=text],.f textarea,.f select{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--tx);width:100%}
+.hdr input{width:clamp(170px,16vw,300px)}.hdr{flex-wrap:nowrap}.hdr>*{flex-shrink:0}.hdr .sp{flex-shrink:1;min-width:0}#status{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:1}@media (max-width:1250px){#status{display:none}}@media (max-width:1050px){.hdr{flex-wrap:wrap}}.hdr input[type=checkbox]{width:auto}
+select{-webkit-appearance:none;appearance:none;cursor:pointer;border-radius:10px!important;padding-right:34px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238a94a3' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 10px center!important;background-size:16px!important}
+select:hover,select:focus{border-color:var(--acc)!important;outline:none}
+.hdr select{width:clamp(200px,18vw,340px);font-weight:600}.cb{display:flex;align-items:center;gap:6px;font-size:14px;white-space:nowrap}.sp{flex:1}.hdr button{padding:7px 12px;font-size:14px}
+#status{font-size:12px;color:var(--mut)}
+.main{flex:1;min-height:0;display:flex}
+aside{width:340px;min-width:240px;max-width:60vw;resize:horizontal;border-right:1px solid var(--line);overflow:auto;padding:10px;flex:none}
+.sl{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:var(--card);cursor:pointer;font-size:14px}
+.sl.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.sl .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:12px}.sl.on .n{background:var(--acc);color:#fff}
+.sl .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sl .bt{display:flex;gap:6px;flex:none}
+.ib{width:30px;height:30px;padding:0;border-radius:50%;display:grid;place-items:center;font-weight:400}
+.ib svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hdr .ib{padding:0;width:30px;height:30px}.ib:hover{border-color:var(--acc)}.ib.x:hover{background:#e03131;border-color:#e03131;color:#fff}
+section{flex:1;overflow:auto;padding:12px}
+.stagebox{container-type:size;height:min(52vh,500px);display:grid;place-items:center}
+.edbar{display:flex;align-items:center;gap:12px;margin:8px auto 14px;padding:8px 10px 8px 14px;background:var(--card);border:1px solid var(--line);border-radius:12px;font-size:13px;color:var(--mut)}
+.ebs{flex:1;min-width:0;display:flex;align-items:center;gap:10px;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,#000 92%,transparent);mask-image:linear-gradient(90deg,#000 92%,transparent)}
+#play{flex:none}
+.eb{display:inline-flex;flex:none;align-items:center;gap:6px;white-space:nowrap}
+.eb svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+.eb .k{width:12px;height:12px;border-radius:3px;display:inline-block}
+.eb+.eb:before{content:"";width:1px;height:14px;background:var(--line);margin-right:8px}
+kbd{font:600 11px/1 system-ui,sans-serif;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:2px 5px;background:var(--bg);color:var(--tx)}
+#dlg button{padding:9px 14px;font-size:14px}#dlg #dlgo.danger{background:var(--card);color:#e03131;border-color:#e03131}#dlg #dlgo.danger:hover{background:#e03131;color:#fff}#dlg .pri{background:var(--acc);border-color:var(--acc);color:#fff}#dlg>div>div{flex-wrap:wrap}
+#play{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;font-size:13px;border-color:var(--acc);color:var(--acc)}
+#play svg{width:12px;height:12px;fill:currentColor}
+#play:hover{background:var(--acc);color:#fff}
+.edit .hl,.edit .pop,.edit .cur{pointer-events:auto;cursor:move;touch-action:none}
+.edit .hl{background:#fff1}
+.rz{position:absolute;right:-9px;bottom:-9px;width:16px;height:16px;background:var(--bc);border:2px solid #fff;border-radius:3px;cursor:nwse-resize}
+.tr{display:flex;gap:8px;align-items:center;margin-bottom:8px}.tr input[type=color]{-webkit-appearance:none;appearance:none;width:36px;height:36px;padding:3px;border:1px solid var(--line);border-radius:50%;background:var(--bg);flex:none;cursor:pointer}
+.tr input[type=color]::-webkit-color-swatch-wrapper{padding:0}.tr input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}.tr input[type=color]::-moz-color-swatch{border:0;border-radius:50%}
+.tr input[type=text]{border-radius:10px!important}.tr input[type=text]{flex:1;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--tx)}
+.tr .gn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+.gr{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px;background:var(--bg)}.gr.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.g1,.g2{display:flex;align-items:center;gap:10px}.g2{margin-top:8px}.g1 .bt{display:flex;gap:6px;flex:none}
+.gname{flex:1;min-width:0;text-align:left;border:0;background:none;padding:2px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gni{flex:1;min-width:0;font:inherit;font-weight:700;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--tx)}
+.gdi{width:100%;margin-top:8px;font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--tx);resize:vertical}
+.gs{font-size:12px;color:var(--mut);white-space:nowrap}
+.g2 input[type=text]{flex:1;min-width:0;font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--tx)}
+.hint{font-size:13px;color:var(--mut);margin:6px 0 10px}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
+.f label{font-size:13px;font-weight:600;display:block;margin-bottom:3px}.f textarea{min-height:70px;resize:vertical}
+.chk{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}.chk label{font-weight:400;display:flex;gap:6px;align-items:center}
+.hlink{font-size:14px;color:var(--mut);text-decoration:none;padding:7px 6px}.hlink:hover{color:var(--acc)}
+.pvbar{display:flex;align-items:center;gap:12px;padding:9px 14px;color:#fff;background:repeating-linear-gradient(135deg,#e8590c 0 22px,#f76707 22px 44px);box-shadow:0 2px 10px #0004;z-index:1}
+.pvbar b{letter-spacing:.08em;font-size:14px}.pvs{font-size:13px;opacity:.9}
+.pvbar button{background:#fff;color:#c2410c;border-color:#fff;padding:7px 14px;font-size:14px}.pvbar button:hover{background:#fff4ec}
+.pvdot{width:10px;height:10px;border-radius:50%;background:#fff;animation:blink 1.2s infinite}@keyframes blink{50%{opacity:.25}}
+@media (max-width:700px){.pvs{display:none}}
+.defrow{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;color:var(--mut)}
+.defrow button{padding:4px 10px;font-size:12px;border-radius:99px}
+.sw button .st{display:none}.sw button.def{position:relative}.sw button.def:after{content:"★";position:absolute;right:-6px;top:-8px;font-size:12px;color:var(--tx);text-shadow:0 0 2px var(--card)}
+.sw{display:flex;gap:6px}.sw button{width:30px;height:30px;padding:0;border-radius:50%}.sw button.on{outline:3px solid var(--tx);outline-offset:2px}
+@media (max-width:700px){.main{flex-direction:column}aside{width:auto;height:150px;border-right:0;border-bottom:1px solid var(--line)}}
+</style></head><body>
+<noscript><p style="padding:20px">Guide Builder needs JavaScript turned on.</p></noscript>
+<div id="b">
+ <div class="hdr">
+  <input id="apptitle" title="Title shown on the menu page">
+  <select id="gsel"></select>
+  <button id="newb" title="Clear everything and start a new set of guides">New</button><button id="orgb" title="Add, rename, delete and organise guides">Manage guides</button><button id="tagb" title="Add, rename or recolour the tags shown on each slide">Tags</button><button id="logob" title="Logo shown top right of the menu page">Logo</button><button id="logox" class="ib x" style="display:none" title="Remove logo"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><input type="file" id="logof" accept="image/*" style="display:none">
+  <span class="sp"></span><span id="status"></span>
+  <a href="index.html" class="hlink" title="About this app">About</a><button id="prev">▶ Preview slideshow</button><button id="pdfb" title="Create a printable procedure you can save as a PDF">Export PDF</button><button id="imp">Import</button><button id="exp" style="background:var(--acc);border-color:var(--acc);color:#fff">Export slideshow</button>
+  <input type="file" id="impf" accept=".html,.json" style="display:none">
+ </div>
+ <div class="main">
+  <aside><div id="slides"></div><button id="addslide" style="width:100%">+ Add slide</button></aside>
+  <section>
+   <div id="empty" style="display:none;color:var(--mut)">This guide has no slides yet, so it shows as “Coming soon” on the menu. Click “+ Add slide”.</div>
+   <div id="ed">
+    <div class="stagebox"><div class="frame edit" id="frame"></div></div>
+    <div class="edbar" id="edbar"><div class="ebs">
+     <span class="eb"><i class="k" style="background:var(--bc)"></i>Drag the box · corner resizes</span>
+     <span class="eb"><svg viewBox="0 0 24 24"><path d="M3 2l7 19 3-8 8-3z"/></svg>Drag the cursor</span>
+     <span class="eb"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Drag the popup</span>
+     <span class="eb"><kbd>Ctrl</kbd>+<kbd>V</kbd> pastes a screenshot</span>
+     </div>
+     <button id="play"><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg>Play animation</button>
+    </div>
+    <div class="f">
+     <div><label>Tag <span style="font-weight:400;color:var(--mut)">(edit the list with “Tags” at the top)</span></label><select id="fwhere"></select></div>
+     <div><label>Slide title</label><input type="text" id="ftitle"></div>
+     <div><label>Description (shown above)</label><textarea id="ftext"></textarea></div>
+     <div><label>Popup text</label><textarea id="fpop"></textarea></div>
+     <div><label>Screenshot</label><input type="file" id="fimg" accept="image/*"><button id="fimgx" style="margin-top:6px;padding:4px 10px;font-size:13px">Remove screenshot</button></div>
+     <div><label>Box colour</label><div class="sw" id="fcol"></div><div class="defrow"><button id="fdef">★ Make this the default</button><span id="fdefl"></span></div>
+      <div class="chk" style="margin-top:10px"><label><input type="checkbox" id="fhl"> Highlight box</label><label><input type="checkbox" id="fdim"> Spotlight (dim the rest)</label><label><input type="checkbox" id="fcur"> Cursor click</label><label><input type="checkbox" id="fup"> Popup above point</label></div></div>
+    </div>
+   </div>
+  </section>
+ </div>
+</div>
+
+<div id="pv" style="display:none;position:fixed;inset:0;z-index:50;background:var(--bg);flex-direction:column"><div class="pvbar"><span class="pvdot"></span><b>PREVIEW MODE</b><span class="pvs">This is what the exported slideshow looks like. Nothing here is saved.</span><span class="sp"></span><button id="pvx">✕ Close preview</button></div><iframe id="pvf" style="flex:1;border:0;width:100%"></iframe></div>
+<div id="tg" style="display:none;position:fixed;inset:0;z-index:60;background:#0008;align-items:center;justify-content:center"><div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(460px,92vw);max-height:80vh;overflow:auto"><h3 style="margin:0 0 4px">Tags</h3><p class="hint">These are the coloured labels shown next to each slide title, e.g. which software or task the step is in. Rename, recolour, remove or add your own.</p><div id="tgl"></div><div style="display:flex;gap:8px;margin-top:12px"><button id="tgadd">+ Add tag</button><span class="sp"></span><button id="tgx" style="background:var(--acc);border-color:var(--acc);color:#fff">Done</button></div></div></div>
+<datalist id="catlist"></datalist>
+<div id="dlg" style="display:none;position:fixed;inset:0;z-index:80;background:#0008;align-items:center;justify-content:center"><div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(420px,92vw)"><p id="dlgm" style="margin:0 0 16px"></p><div style="display:flex;gap:8px;justify-content:flex-end"><button id="dlgc">Cancel</button><button id="dlg3" style="display:none"></button><button id="dlgo" style="background:var(--acc);border-color:var(--acc);color:#fff">OK</button></div></div></div>
+<div id="og" style="display:none;position:fixed;inset:0;z-index:60;background:#0008;align-items:center;justify-content:center"><div style="background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;width:min(620px,94vw);max-height:86vh;overflow:auto"><h3 style="margin:0 0 10px">Manage guides</h3>
+<label class="cb" style="margin-bottom:4px"><input type="checkbox" id="catson"> Group guides into categories on the menu page</label>
+<p class="hint">Type straight into a guide's name or description. The pencil opens that guide's slides, arrows reorder. Guides with the same category share one heading, and headings follow the order of their first guide.</p>
+<div id="ogl"></div><div style="display:flex;gap:8px;margin-top:6px"><button id="ognew">+ New guide</button><span class="sp"></span><button id="ogx" style="background:var(--acc);border-color:var(--acc);color:#fff">Done</button></div></div></div>
+<!-- Slideshow template. Exported as a standalone file. -->
+<template id="vt"><style>
+#app{height:100%;display:flex;flex-direction:column;padding:10px clamp(12px,2vw,32px);gap:10px;padding-top:max(10px,env(safe-area-inset-top,0px))}
+#menu{overflow:auto}#menu h1{font-size:26px;margin:14px 0 4px}#menu p{color:var(--mut);margin:0 0 16px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;text-align:left;cursor:pointer;font-weight:400}
+.card b{display:block;font-size:18px;margin-bottom:4px}.card span{color:var(--mut);font-size:14px}
+.card.ready{border-color:var(--acc);border-width:2px}.card.soon{opacity:.55;cursor:default}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px;margin-top:10px;background:var(--line);color:var(--mut)}
+.card.ready .tag{background:var(--acc);color:#fff}
+#guide{display:none;flex:1;min-height:0;flex-direction:column;gap:10px}
+.gbody{flex:1;min-height:0;display:flex;gap:12px}.gcol{flex:1;min-width:0;display:flex;flex-direction:column;gap:10px}
+#side{width:clamp(230px,18vw,320px);flex:none;overflow:auto;display:none;flex-direction:column;gap:6px}#side.on{display:flex}
+#side button{display:flex;gap:8px;align-items:flex-start;text-align:left;font-weight:500;font-size:14px;padding:8px 10px;border-radius:10px}
+#side .n{flex:none;width:22px;height:22px;border-radius:50%;background:var(--line);display:grid;place-items:center;font-size:12px}
+#side button.d .n{background:var(--ok);color:#fff}#side button.c{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}#side button.c .n{background:var(--acc);color:#fff}
+.sec{margin-bottom:28px}.sec h3{font-size:18px;margin:0 0 10px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+.mh{display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+#logo{max-height:80px;max-width:240px;object-fit:contain;display:none}
+@media (max-width:800px){#side.on{display:none}}
+@media (min-width:1400px){.info{height:132px}h2{font-size:22px}.info p{font-size:18px}}
+#guide.hs .dots{display:none}
+#replay{display:flex;align-items:center;justify-content:center;gap:8px}
+.top{display:flex;align-items:center;gap:10px}.top button{padding:6px 12px;font-size:14px}
+.bar{flex:1;height:6px;background:var(--line);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .4s}
+#count{display:none}
+.info{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;height:108px;overflow:auto;flex:none}
+.chip{color:#fff;border-radius:99px;padding:2px 10px;font-weight:700;font-size:12px}
+.th{display:flex;align-items:center;gap:12px;flex-wrap:wrap}h2{font-size:19px;margin:0}.chip{white-space:nowrap}.info p{margin:4px 0 0}
+.stagebox{flex:1;min-height:0;container-type:size;display:grid;place-items:center}
+.nav{flex:none;display:flex;align-items:center;gap:10px;padding:10px;margin-bottom:env(safe-area-inset-bottom,0px);background:var(--card);border:1px solid var(--line);border-radius:14px}
+.nav button{height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.nav #back,.nav #replay{flex:0 1 160px}.nav .next{flex:0 1 260px;background:var(--acc);border-color:var(--acc);color:#fff}
+.mid{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:7px}
+.mid .lbl{font-size:13px;color:var(--mut);white-space:nowrap}.mid .lbl b{color:var(--tx)}
+.dots{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:100%}
+.dots b{width:9px;height:9px;border-radius:50%;background:var(--line);flex:none}.dots b.d{background:var(--ok)}.dots b.c{background:var(--acc);transform:scale(1.4)}
+@media (max-width:600px){.dots{display:none}.info{height:130px}.nav #replay span{display:none}}
+</style>
+<div id="app">
+ <div id="menu"><div class="mh"><div><h1 id="mt"></h1><p>Pick a process to be walked through it step by step.</p></div><img id="logo" alt=""></div><div class="cards" id="cards"></div></div>
+ <div id="guide">
+  <div class="top"><button id="home">← Menu</button><div class="bar"><i id="prog"></i></div><span id="count"></span><button id="prt" title="Print this guide or save it as a PDF"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px;margin-right:6px"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v6a1 1 0 0 1-1 1h-2"/><rect x="6" y="14" width="12" height="7" rx="1"/></svg>Print / PDF</button></div>
+  <div class="gbody"><div id="side"></div><div class="gcol">
+  <div class="info"><div class="th"><h2 id="title"></h2><span class="chip" id="chip"></span></div><p id="text"></p></div>
+  <div class="stagebox"><div class="frame" id="frame"></div></div>
+  </div></div>
+  <div class="nav"><button id="back">← Back</button><button id="replay" title="Replay the animation"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span>Replay</span></button><div class="mid"><span class="lbl" id="slbl"></span><div class="dots" id="dots"></div></div><button class="next" id="next">Next →</button></div>
+ </div>
+</div>
+<!--DATA--><!--SHARED-->
+<script>
+var DATA=JSON.parse(document.getElementById('gd').textContent),G,i=0;
+function $(id){return document.getElementById(id)}
+function tagCol(n){var t=(DATA.tags||[]).filter(function(x){return x.n===n})[0];return t?t.c:(TAGC[n]||'#6c757d')}
+$('mt').textContent=DATA.title;if(DATA.logo){$('logo').src=DATA.logo;$('logo').style.display='block'}$('frame').innerHTML=frameHTML();
+function card(g){var ok=g.steps.length,b=document.createElement('button');b.className='card '+(ok?'ready':'soon');b.disabled=!ok;b.innerHTML='<b></b><span></span><br><span class="tag"></span>';
+ b.querySelector('b').textContent=g.name;b.querySelector('span').textContent=g.desc||(ok?'':'Process to be added.');b.querySelector('.tag').textContent=ok?ok+' steps':'Coming soon';
+ if(ok)b.onclick=function(){G=g;$('menu').style.display='none';$('guide').style.display='flex';buildSide();go(0)};return b}
+(function(){var cc=$('cards');
+ if(DATA.cats){cc.className='';var order=[],map={};DATA.guides.forEach(function(g){var k=g.cat||'';if(!(k in map)){map[k]=[];order.push(k)}map[k].push(g)});
+  order.forEach(function(k){var sec=document.createElement('div');sec.className='sec';if(k){var t=document.createElement('h3');t.textContent=k;sec.appendChild(t)}
+   var gr=document.createElement('div');gr.className='cards';map[k].forEach(function(g){gr.appendChild(card(g))});sec.appendChild(gr);cc.appendChild(sec)})}
+ else DATA.guides.forEach(function(g){cc.appendChild(card(g))})})();
+$('home').onclick=function(){$('guide').style.display='none';$('menu').style.display='block'};
+$('prt').onclick=function(){printGuides(DATA,[DATA.guides.indexOf(G)])};
+function buildSide(){var sd=$('side');sd.className=G.side?'on':'';$('guide').classList.toggle('hs',!!G.side);sd.innerHTML='';G.steps.forEach(function(s,n){var b=document.createElement('button');b.innerHTML='<span class="n">'+(n+1)+'</span><span></span>';b.lastChild.textContent=s.title;b.onclick=function(){go(n)};sd.appendChild(b)})}
+function go(n){
+  var S=G.steps;i=Math.max(0,Math.min(S.length-1,n));var s=S[i];
+  $('count').textContent=(i+1)+' / '+S.length;$('slbl').innerHTML='Step <b>'+(i+1)+'</b> of '+S.length;$('prog').style.width=((i+1)/S.length*100)+'%';
+  var c=$('chip');c.textContent=s.where;c.style.background=tagCol(s.where);
+  $('title').textContent=s.title;$('text').textContent=s.text;
+  $('back').disabled=i===0;$('next').textContent=i===S.length-1?'Finish ✓':'Next →';
+  $('dots').innerHTML=S.map(function(_,j){return '<b class="'+(j<i?'d':j===i?'c':'')+'"></b>'}).join('');
+  [].forEach.call($('side').children,function(b,j){b.className=j<i?'d':j===i?'c':''});
+  if($('side').children[i])$('side').children[i].scrollIntoView({block:'nearest'});
+  applyStep($('frame'),s,false);
+}
+$('next').onclick=function(){if(i===G.steps.length-1)$('home').click();else go(i+1)};
+$('back').onclick=function(){go(i-1)};$('replay').onclick=function(){go(i)};
+document.addEventListener('keydown',function(e){if(!G||$('guide').style.display!=='flex')return;if(e.key==='ArrowRight')$('next').click();if(e.key==='ArrowLeft')go(i-1)});
+window.addEventListener('resize',function(){if(G&&$('guide').style.display==='flex')placePop($('frame'),G.steps[i])});
+</script></template>
+
+<script id="sharedjs">
+var COLS=['#e8590c','#1c7ed6','#2b9348','#e03131','#f08c00','#7048e8'];
+var TAGC={'Physical':'#6c757d','Example Software':'#1c7ed6','Example Software 2':'#7048e8'};
+function frameHTML(){return '<img class="shot" style="display:none" alt=""><div class="ph"><div class="tb"><span>&#8211;</span><span>&#9633;</span><span>&#10005;</span></div><div class="bd"><div>No screenshot yet</div></div></div><div class="hl"></div><div class="rip"></div><svg class="cur" viewBox="0 0 24 24"><path d="M3 2l7 19 3-8 8-3z" fill="#fff" stroke="#000" stroke-width="1.5" stroke-linejoin="round"/></svg><div class="pop"></div>'}
+/* ---- Printable procedure (used by the builder and by exported slideshows) ---- */
+function escH(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+function printHTML(data,idxs){
+ var tc=function(n){var t=(data.tags||[]).filter(function(x){return x.n===n})[0];return t?t.c:(TAGC[n]||'#6c757d')};
+ var dt=new Date().toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});
+ var css='@page{size:A4;margin:14mm 14mm 16mm}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+ 'body{margin:0;font:11pt/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#1b2430;background:#fff}'+
+ '.g{break-before:page}.g:first-child{break-before:auto}'+
+ '.hd{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:3px solid #e8590c;padding-bottom:10px;margin-bottom:14px}'+
+ '.hd small{display:block;color:#5b6675;font-size:9.5pt;text-transform:uppercase;letter-spacing:.06em}.hd h1{margin:2px 0 4px;font-size:20pt;line-height:1.15}'+
+ '.hd p{margin:0;color:#3b4552}.hd .meta{margin-top:6px;font-size:9pt;color:#5b6675}.hd img{max-height:18mm;max-width:55mm;object-fit:contain}'+
+ '.ov{border:1px solid #d5dae1;border-radius:6px;padding:8px 12px;margin-bottom:14px;font-size:10pt}.ov b{display:block;margin-bottom:3px}.ov ol{margin:0;padding-left:20px;columns:2;column-gap:24px}'+
+ '.st{break-inside:avoid;margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid #e3e7ec}.st:last-child{border-bottom:0}'+
+ '.sh{display:flex;align-items:center;gap:10px;margin-bottom:4px}.n{flex:none;width:24px;height:24px;border-radius:50%;background:#e8590c;color:#fff;font-weight:700;font-size:10.5pt;display:grid;place-items:center}'+
+ '.sh h2{margin:0;font-size:13pt}.chip{font-size:8pt;font-weight:700;color:#fff;border-radius:99px;padding:1px 8px;white-space:nowrap}'+
+ '.tx{margin:0 0 7px 34px;white-space:pre-wrap}'+
+ '.fig{position:relative;margin:0 0 0 34px;width:min(calc(100% - 34px),150mm);aspect-ratio:16/9;border:1px solid #c9d0d8;border-radius:4px;overflow:hidden;background:#f3f5f8}'+
+ '.fig img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}.fig .no{position:absolute;inset:0;display:grid;place-items:center;color:#8a94a3;font-size:9pt}'+
+ '.hl{position:absolute;border:2.5px solid;border-radius:4px}.hl.dim{box-shadow:0 0 0 400mm rgba(0,0,0,.32)}'+
+ '.cur{position:absolute;width:5.5mm;height:5.5mm;margin:-.7mm 0 0 -.7mm}'+
+ '.pn{position:absolute;width:6mm;height:6mm;margin:-3mm 0 0 -3mm;border-radius:50%;color:#fff;font-weight:700;font-size:8pt;display:grid;place-items:center;border:1.5px solid #fff}'+
+ '.tip{margin:7px 0 0 34px;width:min(calc(100% - 34px),150mm);display:flex;gap:8px;align-items:flex-start;background:#f6f7f9;border-left:4px solid;border-radius:4px;padding:6px 10px;font-size:10pt;white-space:pre-wrap}'+
+ '.tip b{flex:none}.ft{margin-top:8px;font-size:8.5pt;color:#8a94a3;text-align:right}';
+ var cur='<svg class="cur" viewBox="0 0 24 24"><path d="M3 2l7 19 3-8 8-3z" fill="#fff" stroke="#000" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+ var body=idxs.map(function(gi){var g=data.guides[gi];
+  var steps=g.steps.map(function(s,i){var col=s.col||'#e8590c',fig='';
+   fig+=s.img?'<img src="'+s.img+'" alt="">':'<div class="no">No screenshot</div>';
+   if(s.hl)fig+='<div class="hl'+(s.dim!==false?' dim':'')+'" style="border-color:'+col+';left:'+s.hl[0]+'%;top:'+s.hl[1]+'%;width:'+s.hl[2]+'%;height:'+s.hl[3]+'%"></div>';
+   if(s.click)fig+='<div style="position:absolute;left:'+s.click[0]+'%;top:'+s.click[1]+'%">'+cur+'</div>';
+   if(s.ptext)fig+='<div class="pn" style="background:'+col+';left:'+s.px+'%;top:'+s.py+'%">'+(i+1)+'</div>';
+   return '<div class="st"><div class="sh"><span class="n">'+(i+1)+'</span><h2>'+escH(s.title)+'</h2>'+(s.where?'<span class="chip" style="background:'+tc(s.where)+'">'+escH(s.where)+'</span>':'')+'</div>'+
+    (s.text?'<p class="tx">'+escH(s.text)+'</p>':'')+'<div class="fig">'+fig+'</div>'+
+    (s.ptext?'<div class="tip" style="border-color:'+col+'"><b style="color:'+col+'">'+(i+1)+'</b><span>'+escH(s.ptext)+'</span></div>':'')+'</div>'});
+  var ov=g.steps.length>3?'<div class="ov"><b>Steps</b><ol>'+g.steps.map(function(s){return '<li>'+escH(s.title)+'</li>'}).join('')+'</ol></div>':'';
+  return '<section class="g"><div class="hd"><div><small>'+escH(data.title)+(g.cat&&data.cats?' · '+escH(g.cat):'')+'</small><h1>'+escH(g.name)+'</h1>'+(g.desc?'<p>'+escH(g.desc)+'</p>':'')+
+   '<div class="meta">'+g.steps.length+' step'+(g.steps.length===1?'':'s')+' · Printed '+dt+'</div></div>'+(data.logo?'<img src="'+data.logo+'" alt="">':'')+'</div>'+ov+steps.join('')+'</section>'}).join('');
+ var name=idxs.length===1?data.guides[idxs[0]].name:data.title;
+ return '<!DOCTYPE html><html><head><meta charset="utf-8"><title>'+escH(name)+'</title><style>'+css+'</style></head><body>'+body+'</body></html>';
+}
+function printGuides(data,idxs){
+ idxs=idxs.filter(function(i){return data.guides[i]&&data.guides[i].steps.length});if(!idxs.length)return false;
+ var f=document.createElement('iframe');f.setAttribute('aria-hidden','true');f.style.cssText='position:fixed;right:0;bottom:0;width:1px;height:1px;border:0;opacity:0';
+ document.body.appendChild(f);var d=f.contentDocument;d.open();d.write(printHTML(data,idxs));d.close();
+ var go=function(){var w=f.contentWindow,t=document.title;document.title=d.title;w.focus();w.print();document.title=t;setTimeout(function(){f.remove()},60000)};
+ var ims=[].slice.call(d.images).filter(function(i){return !i.complete});
+ if(!ims.length)setTimeout(go,150);else{var n=ims.length;ims.forEach(function(i){i.onload=i.onerror=function(){if(--n===0)setTimeout(go,150)}})}
+ return true;
+}
+function placePop(f,s){
+  var p=f.querySelector('.pop');
+  if(!s.ptext&&!f._edit){p.style.display='none';return}
+  p.style.display='block';p.textContent=s.ptext||'(popup text)';
+  var w=f.clientWidth,H=f.clientHeight,pw=p.offsetWidth,ph=p.offsetHeight,x=s.px*w/100,y=s.py*H/100,l=Math.max(6,Math.min(w-pw-6,x-pw/2));
+  p.style.left=l+'px';p.style.setProperty('--ax',(x-l)+'px');
+  if(s.pup){p.style.top=Math.max(6,y-ph-12)+'px';p.className='pop upr'}else{p.style.top=Math.max(6,Math.min(H-ph-6,y+12))+'px';p.className='pop dn'}
+}
+function applyStep(f,s,stat){
+  (f._t||[]).forEach(clearTimeout);f._t=[];
+  var q=function(c){return f.querySelector(c)},im=q('.shot'),ph=q('.ph'),h=q('.hl'),c=q('.cur'),r=q('.rip');
+  if(s.img){im.src=s.img;im.style.display='block';ph.style.display='none'}else{im.style.display='none';ph.style.display='flex'}
+  var col=s.col||COLS[0];f.style.setProperty('--bc',col);
+  if(s.hl){h.style.display='block';h.style.left=s.hl[0]+'%';h.style.top=s.hl[1]+'%';h.style.width=s.hl[2]+'%';h.style.height=s.hl[3]+'%';h.classList.toggle('dim',s.dim!==false)}else h.style.display='none';
+  placePop(f,s);
+  if(!s.click){c.style.display='none';return}
+  var w=f.clientWidth,H=f.clientHeight,x=s.click[0]*w/100,y=s.click[1]*H/100;c.style.display='block';c.style.transition='none';
+  if(stat){c.style.left=x+'px';c.style.top=y+'px';return}
+  c.style.left=w*.5+'px';c.style.top=H*.95+'px';void c.offsetWidth;c.style.transition='';
+  f._t.push(setTimeout(function(){c.style.left=x+'px';c.style.top=y+'px'},350));
+  f._t.push(setTimeout(function(){r.style.left=x+'px';r.style.top=y+'px';r.classList.remove('go');void r.offsetWidth;r.classList.add('go')},1300));
+}
+</script>
+<script>
+var KEY='guideBuilder1',D,gi=0,si=0,frame;
+function ask(msg,ok,cb){$('dlg3').style.display='none';$('dlgo').className='';$('dlgm').textContent=msg;$('dlgo').textContent=ok||'OK';$('dlgc').style.display=cb?'':'none';$('dlg').style.display='flex';
+ $('dlgo').onclick=function(){$('dlg').style.display='none';if(cb)cb()};$('dlgc').onclick=function(){$('dlg').style.display='none'};$('dlgo').focus()}
+function note(msg){ask(msg,'OK',null)}
+function startFresh(){try{localStorage.removeItem(KEY)}catch(e){}imgKeys={};gi=0;si=0;D=freshD();tags();
+ var done=function(){renderAll();flush()};if(db)tx(['kv','img'],'readwrite',function(t){t.objectStore('kv').clear();t.objectStore('img').clear()}).then(done,done);else done()}
+function newProject(){
+ var n=D.guides.reduce(function(a,g){return a+g.steps.length},0);
+ ask('Start from scratch? This clears all '+D.guides.length+' guide'+(D.guides.length===1?'':'s')+' and '+n+' slide'+(n===1?'':'s')+' from this browser. If you want to keep them, export them first so you can import them again later.','Start fresh without saving',startFresh);
+ $('dlgo').className='danger';var b=$('dlg3');b.style.display='';b.className='pri';b.textContent='Export, then start fresh';
+ b.onclick=function(){$('dlg').style.display='none';exportNow();setTimeout(startFresh,400)};
+ $('dlgc').focus();
+}
+function $(id){return document.getElementById(id)}
+function newStep(){return {where:(D&&D.tags&&D.tags[1]?D.tags[1].n:'Example Software'),title:'New step',text:'Describe this step.',img:'',col:(D&&D.defCol)||COLS[0],dim:true,hl:[35,35,30,30],click:[50,50],px:50,py:68,ptext:'Tell the user what to do here.',pup:false}}
+function freshD(){return {title:'Step-by-step guides',guides:[{name:'Example guide',desc:'A short description of what this guide covers.',side:true,steps:[newStep()]}]}}
+function fixUp(d){(d.guides||[]).forEach(function(g){if(g.side===undefined)g.side=true;g.steps=g.steps||[]});return d}
+/* ---- Storage: IndexedDB (project + each screenshot stored separately); localStorage only as a fallback ---- */
+var DBN='guideBuilder',db=null,imgKeys={},saveT=null,saving=false,again=false;
+function idb(){return new Promise(function(res,rej){
+ if(!window.indexedDB)return rej(new Error('no idb'));
+ var q;try{q=indexedDB.open(DBN,1)}catch(e){return rej(e)}
+ q.onupgradeneeded=function(){var d=q.result;if(!d.objectStoreNames.contains('kv'))d.createObjectStore('kv');if(!d.objectStoreNames.contains('img'))d.createObjectStore('img')};
+ q.onsuccess=function(){res(q.result)};q.onerror=function(){rej(q.error)};q.onblocked=function(){rej(new Error('blocked'))};
+})}
+function tx(stores,mode,fn){return new Promise(function(res,rej){var t=db.transaction(stores,mode),out;out=fn(t);t.oncomplete=function(){res(out&&out.result!==undefined?out.result:out)};t.onerror=t.onabort=function(){rej(t.error||new Error('tx'))}})}
+function get(store,k){return new Promise(function(res,rej){var r=db.transaction(store).objectStore(store).get(k);r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}})}
+function toBlob(u){var m=/^data:([^;,]+)?(;base64)?,(.*)$/.exec(u);if(!m)return null;var s=m[2]?atob(m[3]):decodeURIComponent(m[3]),a=new Uint8Array(s.length);for(var i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Blob([a],{type:m[1]||'application/octet-stream'})}
+function toURL(b){return new Promise(function(res){if(typeof b==='string')return res(b);var r=new FileReader();r.onload=function(){res(r.result)};r.onerror=function(){res('')};r.readAsDataURL(b)})}
+function hashOf(s){var h1=0x811c9dc5,h2=0;for(var i=0;i<s.length;i++){h1^=s.charCodeAt(i);h1=Math.imul(h1,16777619)>>>0;h2=(h2*31+s.charCodeAt(i))>>>0}return 'i'+s.length.toString(36)+h1.toString(36)+h2.toString(36)}
+/* replace data: URLs with "idb:key" references; returns the list of new images to store */
+function strip(d){var put={},used={};var walk=function(u){if(!u||u.indexOf('data:')!==0)return u;var k=imgKeys[u];if(!k){k=hashOf(u);imgKeys[u]=k;put[k]=u}used[k]=1;return 'idb:'+k};
+ var c=JSON.parse(JSON.stringify(d,function(k,v){return typeof v==='string'&&v.indexOf('data:')===0?walk(v):v}));
+ return {c:c,put:put,used:used}}
+function setStatus(t,bad){var s=$('status');s.textContent=t;s.style.color=bad?'#e03131':''}
+function save(){clearTimeout(saveT);saveT=setTimeout(flush,350)}
+function flush(){clearTimeout(saveT);if(!D)return;
+ if(saving){again=true;return}
+ if(!db){try{localStorage.setItem(KEY,JSON.stringify(D));setStatus('Autosaved in this browser')}catch(e){setStatus('Browser storage full: Export to keep your work',1)}return}
+ saving=true;var st=strip(D);
+ tx(['kv','img'],'readwrite',function(t){var im=t.objectStore('img');Object.keys(st.put).forEach(function(k){im.put(toBlob(st.put[k])||st.put[k],k)});t.objectStore('kv').put(st.c,'project')})
+ .then(function(){setStatus('Autosaved in this browser');lastUsed=st.used})
+ .catch(function(e){setStatus('Could not save: Export to keep your work',1);Object.keys(st.put).forEach(function(k){for(var u in imgKeys)if(imgKeys[u]===k)delete imgKeys[u]})})
+ .then(function(){saving=false;if(again){again=false;flush()}});
+}
+var lastUsed=null;
+/* remove stored screenshots that no slide uses any more */
+function tidy(){if(!db||!D||saving)return;var used={};JSON.stringify(D,function(k,v){if(typeof v==='string'&&v.indexOf('data:')===0){used[imgKeys[v]||hashOf(v)]=1;return ''}return v});
+ tx(['img'],'readwrite',function(t){var s=t.objectStore('img'),r=s.openKeyCursor?s.openKeyCursor():s.openCursor();r.onsuccess=function(){var c=r.result;if(!c)return;if(!used[c.key])s.delete(c.key);c.continue()}}).catch(function(){})}
+function hydrate(c){var keys={};var mark=function(u){if(u&&u.indexOf('idb:')===0)keys[u.slice(4)]=1};mark(c.logo);(c.guides||[]).forEach(function(g){(g.steps||[]).forEach(function(s){mark(s.img)})});
+ return Promise.all(Object.keys(keys).map(function(k){return get('img',k).then(toURL).then(function(u){keys[k]=u||'';if(u)imgKeys[u]=k})})).then(function(){
+  var fix=function(u){return u&&u.indexOf('idb:')===0?keys[u.slice(4)]:u};c.logo=fix(c.logo);if(!c.logo)delete c.logo;c.guides.forEach(function(g){g.steps.forEach(function(s){s.img=fix(s.img)})});return c})}
+function load(){
+ return idb().then(function(d){db=d;if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(function(){});return get('kv','project')})
+ .then(function(c){
+  if(c&&c.guides)return hydrate(c);
+  /* first run of this version: move work across from the old browser storage */
+  var old=null;try{old=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(old&&old.guides){fixUp(old);D=old;var st=strip(old);
+   return tx(['kv','img'],'readwrite',function(t){var im=t.objectStore('img');Object.keys(st.put).forEach(function(k){im.put(toBlob(st.put[k])||st.put[k],k)});t.objectStore('kv').put(st.c,'project')})
+    .then(function(){try{localStorage.removeItem(KEY)}catch(e){}return old})}
+  return null})
+ .catch(function(){db=null;var o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}return o&&o.guides?fixUp(o):null})
+ .then(function(d){D=d&&d.guides?d:freshD();tags()});
+}
+window.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')flush()});
+window.addEventListener('pagehide',flush);
+function tags(){if(!D.tags)D.tags=[{n:'Physical',c:'#6c757d'},{n:'Example Software',c:'#1c7ed6'},{n:'Example Software 2',c:'#7048e8'}];return D.tags}
+function G(){return D.guides[gi]}function S(){return G().steps[si]}
+function renderAll(){
+ $('apptitle').value=D.title;$('gsel').innerHTML=D.guides.map(function(g,n){var o=document.createElement('option');o.value=n;o.textContent=g.name;return o.outerHTML}).join('');$('gsel').value=gi;
+ tags();$('logox').style.display=D.logo?'grid':'none';$('logob').textContent=D.logo?'Logo ✓':'Logo';
+ renderList();renderForm();
+}
+function renderList(){
+ $('slides').innerHTML='';
+ G().steps.forEach(function(s,n){var d=document.createElement('div');d.className='sl'+(n===si?' on':'');d.dataset.i=n;
+  var ic=function(a,t,p,x){return '<button class="ib'+(x?' x':'')+'" data-a="'+a+'" title="'+t+'"><svg viewBox="0 0 24 24">'+p+'</svg></button>'};
+  d.title=s.title;d.innerHTML='<b class="n">'+(n+1)+'</b><span class="t"></span><span class="bt">'+ic('up','Move up','<path d="M12 19V5M5 12l7-7 7 7"/>')+ic('dn','Move down','<path d="M12 5v14M5 12l7 7 7-7"/>')+ic('dup','Duplicate','<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/>')+ic('del','Delete','<path d="M6 6l12 12M18 6L6 18"/>',1)+'</span>';
+  d.querySelector('.t').textContent=s.title;$('slides').appendChild(d)});
+}
+function renderForm(){
+ var s=G().steps[si],has=!!s;$('ed').style.display=has?'block':'none';$('empty').style.display=has?'none':'block';if(!has)return;
+ var tg=tags().map(function(t){return t.n});if(tg.indexOf(s.where)<0)tg.push(s.where);$('fwhere').innerHTML=tg.map(function(n){var o=document.createElement('option');o.textContent=n;return o.outerHTML}).join('');$('fwhere').value=s.where;$('ftitle').value=s.title;$('ftext').value=s.text;$('fpop').value=s.ptext;
+ $('fhl').checked=!!s.hl;$('fdim').checked=s.dim!==false;$('fcur').checked=!!s.click;$('fup').checked=!!s.pup;
+ var dc=D.defCol||COLS[0];document.querySelectorAll('#fcol button').forEach(function(b){b.classList.toggle('on',b.dataset.c===s.col);b.classList.toggle('def',b.dataset.c===dc);b.title=b.dataset.c===dc?'Default colour for new slides':''});
+ $('fdef').style.display=s.col===dc?'none':'';$('fdefl').textContent=s.col===dc?'★ This is the default colour for new slides':'';
+ frame._edit=true;applyStep(frame,s,true);frame.style.setProperty('--bc',s.col||COLS[0]);$('edbar').style.setProperty('--bc',s.col||COLS[0]);fitBar();
+}
+function fitBar(){var b=$('edbar');if(b&&frame.clientWidth)b.style.maxWidth=frame.getBoundingClientRect().width+'px'}
+function upd(list){applyStep(frame,S(),true);if(list)renderList();save()}
+/* frame + handles */
+frame=$('frame');frame.innerHTML=frameHTML();frame._edit=true;
+var rz=document.createElement('div');rz.className='rz';frame.querySelector('.hl').appendChild(rz);
+$('fcol').innerHTML=COLS.map(function(c){return '<button data-c="'+c+'" style="background:'+c+'"></button>'}).join('');
+$('fcol').onclick=function(e){var b=e.target.closest('button'),c=b&&b.dataset.c;if(c&&S()){S().col=c;renderForm();save()}};
+$('fdef').onclick=function(){if(!S())return;D.defCol=S().col;renderForm();save()};
+var drag=null;
+frame.addEventListener('pointerdown',function(e){
+ var s=S();if(!s)return;var t=e.target,k;
+ if(t===rz)k='rz';else if(t.closest('.hl'))k='hl';else if(t.closest('.pop'))k='pop';else if(t.closest('.cur'))k='cur';else return;
+ e.preventDefault();frame.setPointerCapture(e.pointerId);
+ drag={k:k,x:e.clientX,y:e.clientY,hl:s.hl&&s.hl.slice(),click:s.click&&s.click.slice(),px:s.px,py:s.py};
+});
+frame.addEventListener('pointermove',function(e){
+ if(!drag)return;var s=S(),r=frame.getBoundingClientRect(),dx=(e.clientX-drag.x)/r.width*100,dy=(e.clientY-drag.y)/r.height*100,cl=function(v,a,b){return Math.max(a,Math.min(b,v))};
+ if(drag.k==='hl'){s.hl=[cl(drag.hl[0]+dx,0,100-drag.hl[2]),cl(drag.hl[1]+dy,0,100-drag.hl[3]),drag.hl[2],drag.hl[3]]}
+ if(drag.k==='rz'){s.hl=[drag.hl[0],drag.hl[1],cl(drag.hl[2]+dx,3,100-drag.hl[0]),cl(drag.hl[3]+dy,3,100-drag.hl[1])]}
+ if(drag.k==='cur')s.click=[cl(drag.click[0]+dx,0,100),cl(drag.click[1]+dy,0,100)];
+ if(drag.k==='pop'){s.px=cl(drag.px+dx,0,100);s.py=cl(drag.py+dy,0,100)}
+ upd(false);
+});
+frame.addEventListener('pointerup',function(){drag=null});
+function bind(id,fn){$(id).oninput=$(id).onchange=function(){if(!S())return;fn(S(),this);upd(true)}}
+bind('fwhere',function(s,e){s.where=e.value});bind('ftitle',function(s,e){s.title=e.value});bind('ftext',function(s,e){s.text=e.value});bind('fpop',function(s,e){s.ptext=e.value});
+bind('fhl',function(s,e){s.hl=e.checked?(s.hl||[35,35,30,30]):null});bind('fdim',function(s,e){s.dim=e.checked});
+bind('fcur',function(s,e){s.click=e.checked?(s.click||[50,50]):null});bind('fup',function(s,e){s.pup=e.checked});
+$('play').onclick=function(){if(S())applyStep(frame,S(),false)};
+/* screenshots: choose a file or paste */
+function loadImg(file){
+ if(!S()||!file)return;var r=new FileReader();
+ r.onload=function(){var im=new Image();im.onload=function(){var m=Math.min(1,1920/im.width,1200/im.height),c=document.createElement('canvas');c.width=Math.round(im.width*m);c.height=Math.round(im.height*m);c.getContext('2d').drawImage(im,0,0,c.width,c.height);var u=c.toDataURL('image/webp',.86);if(u.indexOf('data:image/webp')!==0)u=c.toDataURL('image/jpeg',.85);S().img=u;upd(false);save()};im.src=r.result};
+ r.readAsDataURL(file);
+}
+$('fimg').onchange=function(){loadImg(this.files[0]);this.value=''};
+$('fimgx').onclick=function(){if(S()){S().img='';upd(false)}};
+document.addEventListener('paste',function(e){var it=[].slice.call(e.clipboardData.items).filter(function(x){return x.type.indexOf('image')===0})[0];if(it)loadImg(it.getAsFile())});
+/* slides + guides */
+$('addslide').onclick=function(){var st=G().steps;st.splice(si+1,0,newStep());si=st.length>1?si+1:0;if(st.length===1)si=0;renderAll();save()};
+$('slides').onclick=function(e){
+ var d=e.target.closest('.sl');if(!d)return;var n=+d.dataset.i,bt=e.target.closest('button'),a=bt&&bt.dataset.a,st=G().steps;
+ if(a==='up'&&n>0){st.splice(n-1,0,st.splice(n,1)[0]);si=n-1}
+ else if(a==='dn'&&n<st.length-1){st.splice(n+1,0,st.splice(n,1)[0]);si=n+1}
+ else if(a==='dup'){st.splice(n+1,0,JSON.parse(JSON.stringify(st[n])));si=n+1}
+ else if(a==='del'){ask('Delete slide '+(n+1)+' “'+st[n].title+'”?','Delete',function(){st.splice(n,1);si=Math.max(0,Math.min(si,st.length-1));renderAll();save()});return}
+ else si=n;
+ renderAll();save();
+};
+$('gsel').onchange=function(){gi=+this.value;si=0;renderAll()};
+function renderTags(){
+ var box=$('tgl');box.innerHTML='';
+ tags().forEach(function(t,n){var r=document.createElement('div');r.className='tr';
+  r.innerHTML='<input type="color"><input type="text" placeholder="Tag name"><button class="ib x" title="Remove tag"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+  var c=r.children[0],nm=r.children[1],x=r.children[2];c.value=t.c;nm.value=t.n;
+  c.oninput=function(){t.c=c.value;save()};
+  nm.oninput=function(){var old=t.n,nw=nm.value;D.guides.forEach(function(g){g.steps.forEach(function(s){if(s.where===old)s.where=nw})});t.n=nw;save()};
+  x.onclick=function(){tags().splice(n,1);renderTags();save()};
+  box.appendChild(r)});
+}
+$('tagb').onclick=function(){renderTags();$('tg').style.display='flex'};
+$('tgadd').onclick=function(){tags().push({n:'New tag',c:'#2b9348'});renderTags();save()};
+$('tgx').onclick=function(){D.tags=tags().filter(function(t){return t.n.trim()});$('tg').style.display='none';renderAll();save()};
+var UP='<path d="M12 19V5M5 12l7-7 7 7"/>',DN='<path d="M12 5v14M5 12l7 7 7-7"/>',PEN='<path d="M4 20h4L19 9l-4-4L4 16z"/>',XX='<path d="M6 6l12 12M18 6L6 18"/>';
+function icb(t,p,x){return '<button class="ib'+(x?' x':'')+'" title="'+t+'"><svg viewBox="0 0 24 24">'+p+'</svg></button>'}
+function renderOrg(){
+ var box=$('ogl');box.innerHTML='';var cs=[];
+ D.guides.forEach(function(g){if(g.cat&&cs.indexOf(g.cat)<0)cs.push(g.cat)});
+ $('catlist').innerHTML=cs.map(function(c){var o=document.createElement('option');o.value=c;return o.outerHTML}).join('');
+ $('catson').checked=!!D.cats;
+ D.guides.forEach(function(g,n){var r=document.createElement('div');r.className='gr'+(n===gi?' on':'');
+  r.innerHTML='<div class="g1"><input type="text" class="gni" placeholder="Guide name"><span class="bt">'+icb('Edit slides of this guide','<path d="M4 20h4L19 9l-4-4L4 16z"/>')+icb('Move up',UP)+icb('Move down',DN)+icb('Delete guide',XX,1)+'</span></div>'+
+   '<textarea class="gdi" rows="2" placeholder="Short description shown on the menu (optional)"></textarea>'+
+   '<div class="g2">'+(D.cats?'<input type="text" class="gci" list="catlist" placeholder="Category (optional)">':'<span style="flex:1"></span>')+'<label class="cb"><input type="checkbox"> Step list in slideshow</label><span class="gs"></span></div>';
+  var nm=r.querySelector('.gni'),ds=r.querySelector('.gdi'),ct=r.querySelector('.gci'),ck=r.querySelector('input[type=checkbox]');
+  nm.value=g.name;ds.value=g.desc||'';ck.checked=!!g.side;
+  r.querySelector('.gs').textContent=g.steps.length+(g.steps.length===1?' slide':' slides');
+  nm.oninput=function(){g.name=nm.value;var o=$('gsel').options[n];if(o)o.textContent=g.name;save()};nm.onblur=function(){if(!g.name.trim()){g.name='Untitled guide';nm.value=g.name;save()}};
+  ds.oninput=function(){g.desc=ds.value;save()};
+  if(ct){ct.value=g.cat||'';ct.oninput=function(){g.cat=ct.value.trim();save()}}
+  ck.onchange=function(){g.side=ck.checked;save()};
+  var bs=r.querySelectorAll('button');
+  bs[0].onclick=function(){gi=n;si=0;$('og').style.display='none';renderAll()};
+  bs[1].onclick=function(){mv(n,-1)};bs[2].onclick=function(){mv(n,1)};
+  bs[3].onclick=function(){if(D.guides.length<2){note('You need at least one guide.');return}ask('Delete the guide “'+g.name+'” and all '+g.steps.length+' of its slides?','Delete',function(){D.guides.splice(n,1);gi=Math.max(0,Math.min(gi>n?gi-1:gi,D.guides.length-1));si=0;renderAll();renderOrg();save()})};
+  box.appendChild(r)});
+}
+function mv(n,d){var m=n+d;if(m<0||m>=D.guides.length)return;var cur=G(),t=D.guides.splice(n,1)[0];D.guides.splice(m,0,t);gi=D.guides.indexOf(cur);renderAll();renderOrg();save()}
+$('orgb').onclick=function(){renderOrg();$('og').style.display='flex'};
+$('ogx').onclick=function(){$('og').style.display='none';renderAll();save()};
+$('og').onkeydown=function(e){if(e.key==='Escape')$('ogx').click()};
+$('catson').onchange=function(){D.cats=this.checked;save();renderOrg()};
+$('ognew').onclick=function(){D.guides.push({name:'New guide',desc:'',side:true,steps:[]});gi=D.guides.length-1;si=0;renderAll();renderOrg();save();var a=$('ogl').querySelectorAll('.gni');var x=a[a.length-1];x.focus();x.select();x.scrollIntoView({block:'nearest'})};
+$('logob').onclick=function(){$('logof').click()};
+$('logof').onchange=function(){var f=this.files[0];this.value='';if(!f)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){
+ if(!im.width||!im.height){D.logo=r.result}else{var m=Math.min(1,500/im.width,200/im.height),c=document.createElement('canvas');c.width=Math.round(im.width*m);c.height=Math.round(im.height*m);c.getContext('2d').drawImage(im,0,0,c.width,c.height);D.logo=c.toDataURL('image/png')}
+ renderAll();save()};im.src=r.result};r.readAsDataURL(f)};
+$('logox').onclick=function(){delete D.logo;renderAll();save()};
+$('prev').onclick=function(){$('pvf').srcdoc=buildHtml();$('pv').style.display='flex'};
+function closePv(){$('pv').style.display='none';$('pvf').srcdoc=''}
+$('pvx').onclick=closePv;document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('pv').style.display==='flex')closePv()});
+$('newb').onclick=newProject;
+$('pdfb').onclick=function(){flush();
+ var tip='In the print window, choose “Save as PDF” as the printer, or pick a real printer for a paper copy.';
+ var have=D.guides.filter(function(g){return g.steps.length}).length;
+ if(!have){note('There are no slides to print yet.');return}
+ if(D.guides.length===1||have===1){ask('Print “'+(G().steps.length?G():D.guides.filter(function(g){return g.steps.length})[0]).name+'” as a procedure. '+tip,'Print / Save PDF',function(){printGuides(D,[G().steps.length?gi:D.guides.findIndex(function(g){return g.steps.length})])});return}
+ ask('Which guides should go in the PDF? Each guide starts on a new page. '+tip,'All guides ('+have+')',function(){printGuides(D,D.guides.map(function(_,n){return n}))});
+ var b=$('dlg3');b.style.display='';b.className='';b.textContent='This guide only';b.disabled=!G().steps.length;
+ b.onclick=function(){$('dlg').style.display='none';printGuides(D,[gi])};
+};
+$('apptitle').oninput=function(){D.title=this.value;save()};
+/* export / import */
+function buildHtml(){
+ var t=$('vt').innerHTML,json=JSON.stringify(D).replace(/</g,'\\u003c');
+ var html='<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title></title><style>'+$('shared').textContent+'</style></head><body>'+
+  t.replace('<!--DATA-->','<script id="gd" type="application/json">'+json+'<\/script>').replace('<!--SHARED-->','<script>'+$('sharedjs').textContent+'<\/script>')+'</body></html>';
+ html=html.replace('<title></title>','<title>'+D.title.replace(/[<&]/g,'')+'</title>');
+ return html}
+function exportNow(){$('exp').click()}
+$('exp').onclick=function(){
+ var html=buildHtml();
+ var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download=(D.title.replace(/[^\w\- ]+/g,'').trim()||'guide')+'.html';a.click();
+};
+$('imp').onclick=function(){$('impf').click()};
+$('impf').onchange=function(){
+ var f=this.files[0];this.value='';if(!f)return;ask('Importing replaces everything currently open in the builder. Export first if you want to keep it.','Import',function(){
+ var r=new FileReader();r.onload=function(){try{var t=r.result,d;
+  if(/^\s*\{/.test(t))d=JSON.parse(t);else d=JSON.parse(new DOMParser().parseFromString(t,'text/html').getElementById('gd').textContent);
+  if(!d.guides)throw 0;D=fixUp(d);gi=0;si=0;renderAll();flush();setTimeout(tidy,3000)}catch(e){note('Could not read that file. Import a slideshow that was exported from this builder.')}};
+ r.readAsText(f);});
+};
+window.addEventListener('resize',function(){if(S())applyStep(frame,S(),true);fitBar()});
+setStatus('Loading…');
+load().then(function(){renderAll();setStatus(db?'Autosaved in this browser':'Autosaved in this browser (basic storage)');setTimeout(tidy,4000)});
+</script></body></html>

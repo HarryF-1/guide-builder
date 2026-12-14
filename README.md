@@ -1,0 +1,31 @@
+# Guide Builder
+
+A free, simple tool for making step-by-step software guides. Add a screenshot, drag a highlight box onto the right spot, write what to do, and Guide Builder animates the cursor click and popup for you.
+
+**Try it:** open `index.html` for an introduction, or go straight to `guide-builder.html`.
+
+## Features
+
+- **Highlight boxes and spotlight** to point at the right part of a screenshot, in a choice of colours with a default you can set
+- **Animated cursor clicks and popups** that talk people through each step
+- **Tags** (e.g. which software or task a step is in), editable and colour-coded
+- **Several guides in one slideshow**, with an optional step list, categories on the menu page and your own logo
+- **Export** a single standalone HTML slideshow that opens in any browser, offline
+- **Export PDF** to print a guide as a procedure, or save it as a PDF
+- **Import** an exported slideshow to carry on editing it
+
+## How to use
+
+1. Open `guide-builder.html` in a desktop browser.
+2. Use **Manage guides** to name your guides and add descriptions.
+3. Click **+ Add slide**, then paste a screenshot with `Ctrl` + `V` (on Windows, `Win` + `Shift` + `S` takes one).
+4. Drag the highlight box, cursor and popup into place, then write the title, description and popup text.
+5. **Preview slideshow** to check it, then **Export slideshow** or **Export PDF**.
+
+## Where your work is saved
+
+Everything runs in your browser. Nothing is uploaded anywhere. Work autosaves in the browser's own storage (IndexedDB), so it stays on that computer and in that browser only. Export regularly to keep a backup, and use **Import** to carry on editing later or on another computer.
+
+## Hosting
+
+There's no build step and no server code. Upload `index.html` and `guide-builder.html` to any web host, or turn on **GitHub Pages** for this repository (Settings → Pages → deploy from the `main` branch).
