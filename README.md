@@ -6,8 +6,11 @@ Guide Builder is a super simple, free tool for creating step-by-step slideshow g
 
 ## Features
 
-- **Highlight boxes and spotlight** to point at the right part of a screenshot, in a choice of colours with a default you can set
+- **Highlight boxes and spotlight** to point at the right parts of a screenshot, with more than one box per slide if needed, in a choice of colours with a default you can set
 - **Animated cursor clicks and popups** that talk people through each step
+- **Zoom**: slides can zoom in on the highlighted area, and viewers can click any screenshot to enlarge it, zoom and pan
+- **Drag and drop or paste** screenshots straight in
+- **Works on any screen size**, from phones to ultrawide monitors
 - **Tags** (e.g. which software or task a step is in), editable and colour-coded
 - **Several guides in one slideshow**, with an optional step list, categories on the menu page and your own logo
 - **Export** a single standalone HTML slideshow that opens in any browser, offline
@@ -18,7 +21,7 @@ Guide Builder is a super simple, free tool for creating step-by-step slideshow g
 
 1. Open `guide-builder.html` in a desktop browser.
 2. Use **Manage guides** to name your guides and add descriptions.
-3. Click **+ Add slide**, then paste a screenshot with `Ctrl` + `V` (on Windows, `Win` + `Shift` + `S` takes one).
+3. Click **+ Add slide**, then paste a screenshot with `Ctrl` + `V` (on Windows, `Win` + `Shift` + `S` takes one) or drag an image file onto the page.
 4. Drag the highlight box, cursor and popup into place, then write the title, description and popup text.
 5. **Preview slideshow** to check it, then **Export slideshow** or **Export PDF**.
 
